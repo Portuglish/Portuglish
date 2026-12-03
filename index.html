@@ -213,7 +213,6 @@ as /uʃ kɔck bɾɔun fuʃ ʒampʃ pelu uʃ leziɐ dugu/ </p>
 <p><big><b>Order of Rules:</b> </big></p>
 <p><b>Accents:</b> Strip all accents from words like "café".<br>
 </p>
-<p></p>
 <p><b>Whole common words:</b> Replace complete words such as "the",
 "and", and "about" first. <b><br>
 </b></p>
@@ -380,7 +379,14 @@ out += ESC + ESC + matchCase(ch, "qu");
 } else if (lowerCh === "w") {
 out += ESC + ESC + matchCase(ch, "v");
 } else {
-out += V_ENC[ch] || ch;
+const mapped = V_ENC[ch] || ch;
+
+// Protect an "ou" created by vowel rotation. The decoder otherwise
+// mistakes it for the Portuglish spelling of English "ow".
+if (lowerCh === "o" && out.slice(-1).toLowerCase() === "o") {
+out = out.slice(0, -1) + ESC + ESC + ESC + out.slice(-1);
+}
+out += mapped;
 }
 
 i++;
@@ -401,6 +407,14 @@ let i = 0;
 
 while (i < token.length) {
 if (token[i] === ESC) {
+if (token[i + 1] === ESC && token[i + 2] === ESC) {
+const rest = token.slice(i + 3);
+if (rest.toLowerCase().startsWith("ou")) {
+out += (V_DEC[rest[0]] || rest[0]) + (V_DEC[rest[1]] || rest[1]);
+i += 5;
+continue;
+}
+}
 if (token[i + 1] === ESC) {
 const rest = token.slice(i + 2);
 
@@ -467,6 +481,7 @@ let s = Portuglish.toLowerCase()
 const rules = [
 [/ções\b/g,"sõjʃ"], [/ção\b/g,"sɐ̃w̃"], [/são\b/g,"sɐ̃w̃"], [/ão/g,"ɐ̃w̃"],
 [/tx/g,"tʃ"], [/lh/g,"ʎ"], [/nh/g,"ɲ"], [/dh/g,"d"],
+[/\uE000ou/g,"ou"],
 [/\uE000qu/g,"k"], [/\uE000v/g,"v"], [/qu/g,"kw"], [/ç/g,"s"], [/x/g,"ʃ"], [/j/g,"ʒ"], [/r/g,"ɾ"],
 [/s\b/g,"ʃ"], [/e\b/g,"ɨ"], [/o\b/g,"u"], [/a\b/g,"ɐ"],
 [/é/g,"ɛ"], [/í/g,"i"], [/ô/g,"o"], [/ê/g,"e"],
